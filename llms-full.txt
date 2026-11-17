@@ -558,6 +558,22 @@ const steppedList = _.list(2, 4, i => i, 2) // [2, 4]
 const biggerSteppedList = _.list(25, 100, i => i, 25) // [25, 50, 75, 100]
 ```
 
+### Step validation
+
+For a nonempty list (`start <= end`), zero and negative steps cause a
+`RangeError` during the `list` call. Use a positive step to advance toward the
+inclusive end value.
+
+When `start > end`, the result is an empty array, including when the step is
+negative. Negative steps do not create descending lists.
+
+```ts twoslash
+import * as _ from 'radashi'
+
+_.list(0, 4, undefined, 0) // throws RangeError
+_.list(4, 0, undefined, -1) // => []
+```
+
 ### mapify
 
 Convert an array to a map
@@ -3181,7 +3197,7 @@ _.range(0, 3, i => `y${i}`) // yields y0, y1, y2, y3
 _.range(0, 3, obj) // yields obj, obj, obj, obj
 _.range(0, 6, i => i, 2) // yields 0, 2, 4, 6
 
-for (const i of _.range(0, 200, 10)) {
+for (const i of _.range(0, 200, undefined, 10)) {
   console.log(i) // => 0, 10, 20, 30 ... 190, 200
 }
 
@@ -3229,6 +3245,22 @@ _.range(2, 4, i => i, 2) // yields 2, 4
 _.range(25, 100, i => i, 25) // yields 25, 50, 75, 100
 ```
 
+### Step validation
+
+For a nonempty range (`start <= end`), zero and negative steps cause a
+`RangeError` when iteration begins. Use a positive step to advance toward the
+inclusive end value.
+
+When `start > end`, the range is empty, including when the step is negative.
+Negative steps do not create descending ranges.
+
+```ts
+const values = _.range(0, 4, undefined, 0)
+values.next() // throws RangeError
+
+Array.from(_.range(4, 0, undefined, -1)) // => []
+```
+
 ### round
 
 Rounds a number to a specified precision.
@@ -3248,6 +3280,14 @@ _.round(1234.56, -2) // => 1200
 
 The `precision` argument is limited to be within the range of -323 to +292.
 Without this limit, precision values outside this range can result in NaN.
+
+With nonzero precision, `round` may return positive zero when the rounding
+method returns negative zero. Use `Object.is` to distinguish the two:
+
+```ts
+Object.is(_.round(-0.04, 1), 0) // => true
+Object.is(_.round(-0.04, 1), -0) // => false
+```
 
 ### Rounding Method
 
@@ -3790,6 +3830,9 @@ Map over the keys of an object
 Given an object and a `toKey` callback function, returns a new object with all the keys
 mapped through the `toKey` function. The callback is given both the key and value for each entry.
 
+Only own enumerable properties are visited, including string and symbol keys.
+Inherited and non-enumerable properties are ignored.
+
 ```ts twoslash
 import * as _ from 'radashi'
 
@@ -3800,6 +3843,17 @@ const ra = {
 
 _.mapKeys(ra, key => key.toUpperCase()) // => { MODE, POWER }
 _.mapKeys(ra, (key, value) => value) // => { god: 'god', power: 'power' }
+```
+
+Symbol keys can also be mapped to new symbols:
+
+```ts twoslash
+import * as _ from 'radashi'
+
+const input = Symbol('input')
+const output = Symbol('output')
+
+_.mapKeys({ [input]: 22 }, () => output) // => { [output]: 22 }
 ```
 
 ### Type-safe alternatives
@@ -4087,6 +4141,26 @@ _.set({}, 'name', 'ra')
 _.set({}, 'cards[0].value', 2)
 // => { cards: [{ value: 2 }] }
 ```
+
+### Primitive intermediates
+
+When a path needs to write through an existing primitive value, that value is
+replaced with a plain object, or an array when the next path key is an integer.
+The original input is preserved.
+
+```ts twoslash
+import * as _ from 'radashi'
+
+_.set({ a: 5 }, 'a.b', 1)
+// => { a: { b: 1 } }
+
+_.set({ a: 5 }, 'a[0]', 1)
+// => { a: [1] }
+```
+
+An existing primitive can remain unchanged when the requested value already
+matches. For example, setting `a.length` to `3` on `{ a: 'str' }` returns the
+original object.
 
 ### shake
 
@@ -5075,6 +5149,8 @@ _.template('It is {{color}}', { color: 'blue' }) // => It is blue
 _.template('It is <color>', { color: 'blue' }, /<(.+?)>/g) // => It is blue
 ```
 
+The first capture group identifies the key in the data object. Custom expressions follow `String.replace` semantics: use the `g` flag to replace every match, or omit it to replace only the first match. Zero-width matches are supported without repeating indefinitely.
+
 ### title
 
 Convert a string to title case
@@ -5460,13 +5536,17 @@ Determine if a value is a float
 
 ### Usage
 
-Pass in a value and get a boolean telling you if the value is a float.
+Returns `true` for non-integer numbers, including `Infinity` and `-Infinity`.
+Returns `false` for integers, `NaN`, and non-number values.
 
 ```ts twoslash
 import * as _ from 'radashi'
 
 _.isFloat(12.233) // => true
+_.isFloat(Infinity) // => true
+_.isFloat(-Infinity) // => true
 _.isFloat(12) // => false
+_.isFloat(NaN) // => false
 _.isFloat('hello') // => false
 ```
 
