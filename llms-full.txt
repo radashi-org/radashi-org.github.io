@@ -3384,6 +3384,10 @@ const merged = _.assign(ra, { name: 'Loki' })
 // => { name: Loki, power: 100 }
 ```
 
+### Input depth
+
+`assign` traverses nested values recursively. Deeply nested input can exceed the JavaScript call stack and throw a `RangeError`. The maximum depth depends on the runtime and the available stack space. Before calling `assign` on untrusted input, enforce an application-specific nesting limit during parsing or with an iterative validator.
+
 ### clone
 
 Creates a shallow copy of the given object/value.
@@ -3446,6 +3450,8 @@ All plain objects and class instances are cloned with `{...obj}`. This means tha
 Also note that built-in, complex objects like `RegExp` and `Date` are still not cloned with this cloning strategy. You can override the `cloneOther` function if you need to clone these object types.
 
 ### Customized cloning
+
+The default traversal handles deep nesting without using the call stack for each level. Passing a custom strategy uses synchronous cloning callbacks, which can still exceed the call stack on deeply nested input.
 
 “Cloning strategies” control how certain object types are handled by `cloneDeep`. You can pass in a custom strategy, which may even be a partial strategy. Any undefined methods in your strategy will inherit the default logic. Your custom methods can return `null` to use the default logic, or they can return the received object to skip cloning.
 
@@ -3568,6 +3574,10 @@ import * as _ from 'radashi'
 const crushed = _.crush({ a: {}, b: [], c: { d: {} } })
 // { a: {}, b: [], 'c.d': {} }
 ```
+
+### Input depth
+
+`crush` traverses nested values recursively. Deeply nested input can exceed the JavaScript call stack and throw a `RangeError`. The maximum depth depends on the runtime and the available stack space. Before calling `crush` on untrusted input, enforce an application-specific nesting limit during parsing or with an iterative validator.
 
 ### filterKey
 
@@ -3752,6 +3762,10 @@ _.objectify(
 ```
 
 _As of v10.5.0+ you can get this behavior via the crush function_
+
+### Input depth
+
+`keys` traverses nested values recursively. Deeply nested input can exceed the JavaScript call stack and throw a `RangeError`. The maximum depth depends on the runtime and the available stack space. Before calling `keys` on untrusted input, enforce an application-specific nesting limit during parsing or with an iterative validator.
 
 ### listify
 
